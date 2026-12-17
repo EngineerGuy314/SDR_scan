@@ -1,2 +1,2 @@
 # SDR_scan
-sanning program to interface with HDSDR
+scanning program to interface with HDSDR
