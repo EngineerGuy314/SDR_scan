@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>SDR_scan</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>SDR_scan</h1>
+    <span class="subtitle" id="version"></span>
+    <span class="spacer"></span>
+    <span class="badge wait" id="exe-link" hidden>SDR_scan.exe not responding</span>
+    <span class="badge wait" id="cat-badge">HDSDR: starting</span>
+    <span class="badge wait" id="audio-badge">Audio: starting</span>
+    <button type="button" id="quit" class="quit">Quit</button>
+  </header>
+
+  <section class="scanbar">
+    <div class="scan-btns">
+      <button type="button" id="run-btn" class="run start">Start scan</button>
+      <button type="button" id="skip-btn" disabled title="Leave this frequency and go to the next one">Skip</button>
+    </div>
+    <div class="now">
+      <span class="now-freq" id="now-freq">-</span>
+      <span class="now-name" id="now-name"></span>
+    </div>
+    <div class="state" id="state">STOPPED</div>
+    <div class="progress" id="progress"></div>
+    <div class="strip" id="strip"><div class="strip-pos" id="strip-pos" hidden></div></div>
+    <div class="strip-ends"><span id="strip-lo"></span><span id="strip-hi"></span></div>
+    <div class="message" id="message"></div>
+  </section>
+
+  <main>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>What to scan</h2>
+        <div class="seg">
+          <label><input type="radio" name="source" value="range" checked><span>Range</span></label>
+          <label><input type="radio" name="source" value="list"><span>List</span></label>
+        </div>
+      </div>
+
+      <div id="range-box">
+        <div class="line">
+          <div class="field"><label for="r-start">Start (MHz)</label><input id="r-start" type="text" spellcheck="false" autocomplete="off"></div>
+          <div class="field"><label for="r-stop">Stop (MHz)</label><input id="r-stop" type="text" spellcheck="false" autocomplete="off"></div>
+          <div class="field"><label for="r-step">Step (kHz)</label><input id="r-step" type="text" spellcheck="false" autocomplete="off"></div>
+          <div class="field">
+            <label for="r-mode">Mode</label>
+            <select id="r-mode">
+            <option value="0">leave as is</option>
+            <option value="5">AM</option>
+            <option value="4">FM</option>
+            <option value="1">LSB</option>
+            <option value="2">USB</option>
+            <option value="3">CW</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="list-box" hidden>
+        <div class="list-scroll">
+          <table class="tags">
+            <thead><tr><th>Scan</th><th>MHz</th><th>Mode</th><th>Name</th><th></th></tr></thead>
+            <tbody id="list-rows"></tbody>
+          </table>
+        </div>
+        <div class="line"><button type="button" id="add-row">+ Add frequency</button></div>
+      </div>
+      <p class="detail pass" id="pass-info"></p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Signal detection</h2>
+        <span class="signal" id="signal">-</span>
+      </div>
+      <p class="detail" id="audio-detail"></p>
+      <div class="meter"><div class="meter-fill" id="meter-fill"></div><div class="meter-peak" id="meter-peak"></div><div class="meter-thr" id="meter-thr"></div></div>
+      <div class="meter-scale"><span>-80 dB</span><span>-60</span><span>-40</span><span>-20</span><span>0 dB</span></div>
+      <div class="field">
+        <label for="threshold">Signal threshold: <span id="threshold-label">-60 dB</span> (red line); level now <span id="rms">-</span></label>
+        <input id="threshold" type="range" min="-80" max="0" step="1" value="-60">
+      </div>
+      <div class="line timing">
+        <div class="field"><label for="t-settle">Settle (ms)</label><input id="t-settle" type="text" autocomplete="off" title="After tuning, sound is ignored for this long. Raise it if sound from the previous frequency triggers a false stop."></div>
+        <button type="button" class="manual" id="measure-btn">Measure</button>
+        <div class="field"><label for="t-listen">Listen (ms)</label><input id="t-listen" type="text" autocomplete="off" title="How long to wait for a signal before moving on."></div>
+        <div class="field"><label for="t-hang">Hang (s)</label><input id="t-hang" type="text" autocomplete="off" title="How long to stay after the signal ends, in case it comes back."></div>
+        <div class="field"><label for="t-max">Longest stay (s)</label><input id="t-max" type="text" autocomplete="off" title="Move on after this long even if the signal is still there. 0 = stay as long as it lasts. This also limits the length of each recording."></div>
+      </div>
+      <p class="detail pass" id="measure-text">Settle must be longer than the delay of HDSDR's sound, or signals are logged on the wrong frequency. Tune HDSDR to a strong station and click Measure to set it.</p>
+      <p class="detail pass">Longest stay also limits how long each recording can be. 0 = stay, and record, as long as the signal lasts.</p>
+    </section>
+
+    <section class="panel wide">
+      <div class="panel-head">
+        <h2>Signals found</h2>
+        <button type="button" id="clear-hits">Clear</button>
+      </div>
+      <div class="line recline">
+        <label class="check"><input type="checkbox" id="record"> Record signals to files</label>
+        <label class="check">Skip signals shorter than <input id="t-minrec" type="text" autocomplete="off"> s</label>
+        <button type="button" id="folder-btn">Open recordings folder</button>
+      </div>
+      <p class="detail pass">File names: frequency_strength_time. Strength is the loudest moment of the recording, 000 to 999; 10 more means 1 dB louder.</p>
+      <p class="message" id="rec-error"></p>
+      <p class="detail" id="hits-empty">Nothing yet. The latest 50 signals appear here while scanning.</p>
+      <div class="list-scroll">
+        <table class="tags" id="hits-table" hidden>
+          <thead><tr><th>Time</th><th>MHz</th><th>Name</th><th>Length</th><th>Recording</th><th></th></tr></thead>
+          <tbody id="hits"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <details class="panel wide" id="link-panel">
+      <summary><h2>Connection and manual tuning</h2></summary>
+      <p class="detail" id="cat-detail"></p>
+      <div class="line">
+        <div class="field"><label for="port">CAT port (SDR_scan's end)</label><select id="port"></select></div>
+        <div class="field">
+          <label for="baud">Baud</label>
+          <select id="baud">
+            <option>4800</option><option>9600</option><option>19200</option><option>38400</option>
+            <option>57600</option><option>115200</option>
+          </select>
+        </div>
+        <div class="field"><label for="audio">Audio input (HDSDR's sound)</label><select id="audio"></select></div>
+        <button type="button" id="refresh" title="Look again for COM ports and audio inputs">Refresh lists</button>
+      </div>
+      <form class="line" id="tune-form">
+        <div class="field"><label for="mhz">Tune to (MHz)</label><input id="mhz" type="text" spellcheck="false" autocomplete="off"></div>
+        <div class="field">
+          <label for="mode">Mode</label>
+          <select id="mode">
+            <option value="0">leave as is</option>
+            <option value="5">AM</option>
+            <option value="4">FM</option>
+            <option value="1">LSB</option>
+            <option value="2">USB</option>
+            <option value="3">CW</option>
+          </select>
+        </div>
+        <button type="submit" class="primary manual" id="tune-btn">Tune</button>
+        <span class="msg" id="tune-msg"></span>
+      </form>
+      <form class="line" id="raw-form">
+        <div class="field"><label for="raw">Send one CAT command</label><input id="raw" type="text" placeholder="FA;" spellcheck="false" autocomplete="off"></div>
+        <button type="submit" class="manual" id="raw-btn">Send</button>
+        <button type="button" class="manual" id="test-btn">Run link test</button>
+        <span class="msg mono" id="raw-msg"></span>
+      </form>
+      <p class="detail pass" id="test-detail"></p>
+      <table class="tags" id="test-table" hidden>
+        <thead><tr><th>Command</th><th>Purpose</th><th>Answer</th><th>Time</th></tr></thead>
+        <tbody id="test-rows"></tbody>
+      </table>
+      <h3>Setting it up</h3>
+      <ol class="help">
+        <li>Create a pair of linked virtual COM ports, for example COM7 and COM17, with a tool such as com0com. Skip this if you already have a pair.</li>
+        <li>In HDSDR press <b>F7</b> (Options), choose <b>CAT to HDSDR</b>, select one port of the pair, and activate it.</li>
+        <li>In SDR_scan, choose the <b>other</b> port of the pair and the same baud rate.</li>
+        <li>In HDSDR press <b>F5</b> (Soundcard) and set the RX output to your virtual audio cable. In SDR_scan, choose the recording end of that cable.</li>
+        <li>Press <b>Start</b> in HDSDR, tune to an empty frequency and click on the <b>S-meter scale</b> just above the level it shows there. That sets the squelch, so HDSDR is silent unless there is a signal. (Ctrl+Shift+Q turns squelch off and on.)</li>
+        <li>Use <b>Tune</b> to move between a station and an empty frequency. The box in Signal detection should change between <b>SIGNAL</b> and <b>NO SIGNAL</b>.</li>
+      </ol>
+    </details>
+  </main>
+
+  <div class="overlay" id="stopped-overlay" hidden>
+    <div>SDR_scan has stopped. You can close this tab.</div>
+  </div>
+
+  <template id="row-tpl">
+    <tr>
+      <td><input class="l-on" type="checkbox" checked title="Include in the scan"></td>
+      <td><input class="l-mhz" type="text" spellcheck="false" autocomplete="off" aria-label="Frequency in MHz"></td>
+      <td><select class="l-mode" aria-label="Mode">
+            <option value="0">leave as is</option>
+            <option value="5">AM</option>
+            <option value="4">FM</option>
+            <option value="1">LSB</option>
+            <option value="2">USB</option>
+            <option value="3">CW</option>
+      </select></td>
+      <td><input class="l-name" type="text" maxlength="40" autocomplete="off" aria-label="Name"></td>
+      <td><button type="button" class="del" title="Remove this frequency">&times;</button></td>
+    </tr>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# SDR_scan settings - saved automatically. One setting per line: name,value
+cat_port,COM12
+cat_baud,9600
+audio_input,CABLE Output (VB-Audio Virtual
+threshold_db,-67
+tune_hz,104500000
+mode,0
+scan_source,list
+range_start_hz,88100000
+range_stop_hz,107900000
+range_step_hz,400000
+range_mode,0
+settle_ms,400
+listen_ms,300
+hang_ms,2000
+max_stay_s,8
+record,1
+min_record_ms,800
+# Frequency list: freq,Hz,mode (0 as is, 1 LSB, 2 USB, 3 CW, 4 FM, 5 AM),1 = scan it,name
+freq,124350000,0,1,
+freq,126850000,0,1,
+freq,128400000,0,1,
+freq,123800000,0,1,
+freq,124350000,0,1,
+freq,127350000,0,1,
+freq,133875000,0,1,
+freq,121500000,0,1,
+freq,123450000,0,1,
+freq,119750000,0,1,

@@ -1,0 +1,7 @@
+# Build intermediates (recreated by build.bat)
+obj/
+# Audio recordings (large; kept on the PC only)
+app/recordings/
+# Temporary files
+*.tmp
+*.lnk
